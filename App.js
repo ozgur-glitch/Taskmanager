@@ -13,7 +13,8 @@ import {
   Share,
   Modal,
   Switch,
-  ScrollView
+  ScrollView,
+  ImageBackground,
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -45,6 +46,9 @@ try {
 } catch (e) {
   console.log('expo-notifications ist nicht verfügbar.');
 }
+
+// Statisches Header-Banner aus dem Hauptordner von GitHub
+const HEADER_BANNER = require('./header.png');
 
 const STORAGE_KEYS = {
   TASKS: '@taskmanager_tasks_v65',
@@ -101,7 +105,7 @@ const getEasterDate = (year) => {
 // Gesetzliche Feiertage für Hessen ermitteln
 const getHessenHolidays = (year) => {
   const holidays = {};
-  
+
   const formatDateKey = (d) => {
     const dd = String(d.getDate()).padStart(2, '0');
     const mm = String(d.getMonth() + 1).padStart(2, '0');
@@ -116,7 +120,7 @@ const getHessenHolidays = (year) => {
   holidays[`26.12.${year}`] = '2. Weihnachtstag';
 
   const easter = getEasterDate(year);
-  
+
   const addDays = (date, days) => {
     const res = new Date(date.getTime());
     res.setDate(res.getDate() + days);
@@ -239,7 +243,7 @@ export default function App() {
   const [priority, setPriority] = useState('Mittel');
   const [dueDateInput, setDueDateInput] = useState('');
   const [dueTimeInput, setDueTimeInput] = useState('');
-  
+
   const [reminderValue, setReminderValue] = useState('');
   const [reminderUnit, setReminderUnit] = useState('h');
   const [unitDropdownVisible, setUnitDropdownVisible] = useState(false);
@@ -644,7 +648,7 @@ export default function App() {
     setRecurrence('none');
     setCreatedSubtasks([]);
     setNewSubtaskInputText('');
-    
+
     setMainTab('Offen');
   };
 
@@ -934,7 +938,7 @@ export default function App() {
       const parts = key.split('_');
       if (parts.length >= 2) datesSet.add(parts[0]);
     });
-    
+
     calendarDays.forEach((d) => {
       if (!d.isHeader) datesSet.add(d.formatted);
     });
@@ -976,7 +980,7 @@ export default function App() {
 
   const generateCalendarSeries = () => {
     const targetPersonObj = calendarPersons.find((p) => p.name === seriesPerson) || calendarPersons[0];
-    
+
     if (targetPersonObj.isMinor && seriesWorkType === 'work') {
       Alert.alert('Fehler', 'Minderjährige Personen können nicht mit "Arbeit" belegt werden.');
       return;
@@ -1199,6 +1203,8 @@ export default function App() {
         priorityLow: '#10B981',
       };
 
+  const openTasksCount = tasks.filter((t) => !t.completed).length;
+
   const filteredTasks = tasks.sort((a, b) => {
     if (a.completed !== b.completed) return a.completed ? 1 : -1;
     const dateA = parseDateTime(a.dueDate, a.dueTime);
@@ -1296,7 +1302,7 @@ export default function App() {
       const yearStr = currentYearVal;
       const formatted = `${dayStr}.${monthStr}.${yearStr}`;
       const weekdayName = dObj.toLocaleDateString('de-DE', { weekday: 'short' });
-      
+
       const holidays = getHessenHolidays(yearStr);
       const holidayName = holidays[formatted] || null;
 
@@ -1319,21 +1325,41 @@ export default function App() {
 
   return (
     <SafeAreaView style={[styles.container, { backgroundColor: theme.bg }]}>
-      <StatusBar barStyle={isDarkMode ? 'light-content' : 'dark-content'} />
+      <StatusBar barStyle="light-content" translucent backgroundColor="transparent" />
 
-      <View style={styles.header}>
-        <View>
-          <Text style={[styles.headerTitle, { color: theme.text }]}>Task-Kalender</Text>
-          <Text style={[styles.headerSubtitle, { color: theme.textMuted }]}>
-            {tasks.filter((t) => !t.completed).length} Aufgaben offen
+      {/* Full-Bleed Panorama-Banner (ohne doppelten Titel, da auf header.png bereits beschriftet) */}
+      <ImageBackground
+        source={HEADER_BANNER}
+        style={styles.headerBanner}
+        resizeMode="cover"
+      />
+
+      {/* Ausgelagerte Header-Aktionen: Offene Aufgaben, Hilfe & Einstellungen */}
+      <View style={[styles.utilityBar, { backgroundColor: theme.cardBg, borderColor: theme.border }]}>
+        <View style={styles.utilityStatusGroup}>
+          <View style={[styles.statusDot, { backgroundColor: openTasksCount > 0 ? theme.accent : '#10B981' }]} />
+          <Text style={[styles.utilitySubtitle, { color: theme.text }]}>
+            {openTasksCount} {openTasksCount === 1 ? 'Aufgabe' : 'Aufgaben'} offen
           </Text>
         </View>
-        <TouchableOpacity
-          style={[styles.iconButton, { backgroundColor: theme.cardBg, borderColor: theme.border }]}
-          onPress={() => setSettingsModalVisible(true)}
-        >
-          <Text style={{ fontSize: 18 }}>⚙️</Text>
-        </TouchableOpacity>
+
+        <View style={styles.utilityActionsGroup}>
+          <TouchableOpacity
+            style={[styles.iconButton, { backgroundColor: theme.bg, borderColor: theme.border }]}
+            onPress={() => setManualModalVisible(true)}
+            accessibilityLabel="Handbuch öffnen"
+          >
+            <Text style={{ fontSize: 16 }}>📖</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={[styles.iconButton, { backgroundColor: theme.bg, borderColor: theme.border }]}
+            onPress={() => setSettingsModalVisible(true)}
+            accessibilityLabel="Einstellungen öffnen"
+          >
+            <Text style={{ fontSize: 16 }}>⚙️</Text>
+          </TouchableOpacity>
+        </View>
       </View>
 
       {mainTab !== 'Kalender' && (
@@ -1374,7 +1400,7 @@ export default function App() {
       <View style={styles.mainTabContainer}>
         {[
           { key: 'Neu', label: '➕ Neu' },
-          { key: 'Offen', label: `⏳ Offen (${tasks.filter(t => !t.completed).length})` },
+          { key: 'Offen', label: `⏳ Offen (${openTasksCount})` },
           { key: 'Erledigt', label: `✅ Erledigt (${tasks.filter(t => t.completed).length})` },
           { key: 'Kalender', label: '📅 Kalender' },
         ].map((tab) => {
@@ -1518,9 +1544,9 @@ export default function App() {
                           🎉 {dObj.holidayName}
                         </Text>
                       ) : null}
-                      
+
                       {taskCount > 0 && (
-                        <TouchableOpacity 
+                        <TouchableOpacity
                           style={{ position: 'absolute', top: 4, right: 4, backgroundColor: '#EF4444', borderRadius: 8, paddingHorizontal: 4, paddingVertical: 1, minWidth: 14, alignItems: 'center', justifyContent: 'center' }}
                           onPress={() => handleTaskBadgePress(dObj.formatted)}
                         >
@@ -1624,7 +1650,7 @@ export default function App() {
             </View>
 
             <Text style={[styles.sectionSubtitle, { color: theme.textMuted }]}>Unteraufgaben hinzufügen:</Text>
-            
+
             {createdSubtasks.map((st) => (
               <View key={st.id} style={styles.editSubtaskRow}>
                 <Text style={{ flex: 1, color: theme.text, fontSize: 12 }}>• {st.title}</Text>
@@ -2201,7 +2227,6 @@ export default function App() {
           <View style={[styles.modalContent, { backgroundColor: theme.cardBg, maxHeight: '88%' }]}>
             <Text style={[styles.modalTitle, { color: theme.text }]}>Einstellungen & Info</Text>
 
-            {/* Untertabs für die Einstellungen */}
             <View style={styles.settingsTabContainer}>
               {[
                 { key: 'personen', label: '👥 Personen' },
@@ -2240,7 +2265,7 @@ export default function App() {
               {settingsTab === 'personen' && (
                 <View>
                   <Text style={[styles.sectionTitle, { color: theme.textMuted }]}>KALENDER - PERSONEN VERWALTEN</Text>
-                  
+
                   <View style={{ gap: 6, marginBottom: 10 }}>
                     {calendarPersons.map((p) => (
                       <View key={p.name} style={[styles.personEditRow, { backgroundColor: isDarkMode ? '#334155' : '#EEF2FF', borderColor: theme.border }]}>
@@ -2443,7 +2468,6 @@ export default function App() {
                       </View>
                     </View>
 
-                    {/* Schriftfarbe des Buttons explizit auf Weiß (#FFF) gesetzt */}
                     <TouchableOpacity
                       style={[styles.modalButton, { backgroundColor: theme.accent, marginTop: 6, marginBottom: 5 }]}
                       onPress={generateCalendarSeries}
@@ -2514,37 +2538,50 @@ export default function App() {
         </View>
       </Modal>
 
+      {/* Einsteigerfreundliches Benutzerhandbuch */}
       <Modal visible={manualModalVisible} animationType="slide" transparent={true}>
         <View style={styles.modalOverlay}>
-          <View style={[styles.modalContent, { backgroundColor: theme.cardBg, maxHeight: '80%' }]}>
-            <Text style={[styles.modalTitle, { color: theme.text }]}>Benutzerhandbuch (Task-Kalender)</Text>
+          <View style={[styles.modalContent, { backgroundColor: theme.cardBg, maxHeight: '86%' }]}>
+            <Text style={[styles.modalTitle, { color: theme.text }]}>📖 Schnellstart & Handbuch</Text>
 
             <ScrollView contentContainerStyle={{ paddingBottom: 20 }}>
-              <Text style={[styles.manualHeading, { color: theme.accent }]}>1. Aufgaben & To-Dos verwalten</Text>
+              <View style={[styles.manualHighlightBox, { backgroundColor: isDarkMode ? '#1E293B' : '#EEF2FF', borderColor: theme.accent }]}>
+                <Text style={[styles.manualHeading, { color: theme.accent, marginTop: 0 }]}>
+                  In 30 Sekunden verstanden
+                </Text>
+                <Text style={[styles.manualText, { color: theme.text }]}>
+                  1. <Text style={{ fontWeight: '700' }}>➕ Neu:</Text> Aufgabe anlegen (optional mit Datum, Uhrzeit, Unteraufgaben & Erinnerung).{'\n'}
+                  2. <Text style={{ fontWeight: '700' }}>⏳ Offen / ✅ Erledigt:</Text> Aufgaben abhaken, bearbeiten oder durchsuchen.{'\n'}
+                  3. <Text style={{ fontWeight: '700' }}>📅 Kalender:</Text> Schichten, Ferien, Urlaub & Feiertage (Hessen) für Familienmitglieder planen.
+                </Text>
+              </View>
+
+              <Text style={[styles.manualHeading, { color: theme.accent }]}>1. Aufgaben & Erinnerungen</Text>
               <Text style={[styles.manualText, { color: theme.textMuted }]}>
-                • Erstelle neue Aufgaben im Reiter „Neu“ mit Beschreibung, Datum, Uhrzeit, Priorität und Unteraufgaben.{'\n'}
-                • Offene Aufgaben für die nächsten 6 Tage werden im Dashboard oben übersichtlich als Fortschritt angezeigt.{'\n'}
-                • Erledigte Aufgaben wandern in den Erledigt-Bereich oder wiederholen sich automatisch bei entsprechender Rhythmus-Einstellung.
+                • <Text style={{ fontWeight: '700', color: theme.text }}>Fortschritt „Nächste 6 Tage“:</Text> Zeigt direkt an, wie viel Prozent deiner fälligen Aufgaben in den nächsten 6 Tagen erledigt sind (Rot = wenig, Gelb = mittel, Grün = fast geschafft).{'\n'}
+                • <Text style={{ fontWeight: '700', color: theme.text }}>Wiederholungen:</Text> Bei „Täglich“, „Wöchentlich“ oder „Monatlich“ wird nach dem Abhaken automatisch der nächste Termin angelegt.{'\n'}
+                • <Text style={{ fontWeight: '700', color: theme.text }}>Unteraufgaben:</Text> Zerlege große Aufgaben in kleine Schritte und hake sie einzeln ab.
               </Text>
 
-              <Text style={[styles.manualHeading, { color: theme.accent }]}>2. Kalender, Personen & Feiertage</Text>
+              <Text style={[styles.manualHeading, { color: theme.accent }]}>2. Familien- & Schichtkalender verstehen</Text>
               <Text style={[styles.manualText, { color: theme.textMuted }]}>
-                • Verwalte Personen und markiere sie bei Bedarf als minderjährig (👶).{'\n'}
-                • **Feiertage Hessen:** Gesetzliche Feiertage (inkl. beweglicher Feiertage) werden automatisch im Datumsfeld angezeigt.{'\n'}
-                • **Aufgaben-Direktlink:** Ein Tippen auf das rote Aufgaben-Badge (Anzahl der offenen Fristen) im Kalender springt direkt in die Offen-Ansicht und filtert nach diesem Datum.{'\n'}
-                • **Automatische Feiertags-Sicherung für Minderjährige:** Beim Generieren von Serieneinträgen werden gesetzliche Feiertage für minderjährige Personen automatisch geschützt und stets auf „zu Hause“ gesetzt.{'\n'}
-                • **Automatische Statusvergabe:** An Feiertagen wird für Minderjährige automatisch der Status „zu Hause“ vergeben (sofern nicht manuell überschrieben).{'\n'}
-                • **Status-Sperren:** Der Status „Arbeit“ ist für minderjährige Personen gesperrt.{'\n'}
-                • **Kompakte Ansicht:** Die Spaltenbreiten (75px) sind für 3 Personen und das Datum optimiert, sodass alles ohne horizontales Scrollen auf Standard-Bildschirmen sichtbar ist.{'\n'}
-                • **Perfektes horizontales Scrollen:** Alle Zeilen und der Header scrollen synchron und einheitlich.{'\n'}
-                • **Datum direkt anspringen:** Nach Eingabe der 8 Zahlen im Datumsfeld kann direkt per Tastatur-Enter („Los“/„Done“) oder über den „Los“-Button zum Datum gesprungen werden.{'\n'}
-                • **Chronologische Aufsichtspflicht-Alarme:** Die Liste im Alarm-Modal ist automatisch von den nächsten zu den am spätesten kommenden Tagen aufsteigend sortiert.{'\n'}
-                • **Aufsichtspflicht-Alarm:** Warnt, wenn Minderjährige frei haben, aber kein Erwachsener frei oder Urlaub hat.
+                • <Text style={{ fontWeight: '700', color: theme.text }}>Farben antippen:</Text> Tippe auf ein Feld in der Tabelle, um „zu Hause“, „Arbeit“, „Schule“, „Urlaub“ oder „Ferien“ zu wählen.{'\n'}
+                • <Text style={{ fontWeight: '700', color: theme.text }}>Rotes Badge am Datum:</Text> Zeigt offene Aufgaben für diesen Tag. Ein Tippen öffnet direkt die gefilterte Aufgabenliste.{'\n'}
+                • <Text style={{ fontWeight: '700', color: theme.text }}>Schnell-Sprung:</Text> Gib ein Datum (TT.MM.JJJJ) ein und drücke „Los“ oder Enter.
               </Text>
 
-              <Text style={[styles.manualHeading, { color: theme.accent }]}>3. Serieneinträge & Backup</Text>
+              <Text style={[styles.manualHeading, { color: theme.accent }]}>3. Schutz für Minderjährige (👶) & Feiertage</Text>
               <Text style={[styles.manualText, { color: theme.textMuted }]}>
-                • Generiere Schichtserien über die Einstellungen und exportiere/importiere deine Daten jederzeit als JSON-Backup.
+                • Markiere Kinder/Jugendliche unter <Text style={{ fontWeight: '700', color: theme.text }}>⚙️ → Personen</Text> als „Minderjährig“.{'\n'}
+                • <Text style={{ fontWeight: '700', color: theme.text }}>Arbeitssperre:</Text> Minderjährige können nicht als „Arbeit“ eingetragen werden.{'\n'}
+                • <Text style={{ fontWeight: '700', color: theme.text }}>Feiertage Hessen:</Text> Gesetzliche Feiertage werden automatisch erkannt und bei Serien für Minderjährige auf „zu Hause“ geschützt.{'\n'}
+                • <Text style={{ fontWeight: '700', color: theme.text }}>Aufsichtspflicht-Alarm:</Text> Warnt dich rot, wenn ein Minderjähriger frei/Ferien hat, aber kein Erwachsener frei oder Urlaub hat. Tippe auf den Alarm, um direkt zu den betroffenen Tagen zu springen.
+              </Text>
+
+              <Text style={[styles.manualHeading, { color: theme.accent }]}>4. Serien, Design & Backup</Text>
+              <Text style={[styles.manualText, { color: theme.textMuted }]}>
+                • <Text style={{ fontWeight: '700', color: theme.text }}>Schichtserien (⚙️ → Serien):</Text> Beispiel: „5 Tage Arbeit, 3 Tage zu Hause“ für einen ganzen Zeitraum automatisch erzeugen.{'\n'}
+                • <Text style={{ fontWeight: '700', color: theme.text }}>Backup (⚙️ → Allgemein):</Text> Exportiere deine Daten als JSON-Datei, bevor du das Handy wechselst, und stelle sie bei Bedarf wieder her.
               </Text>
 
               <View style={[styles.divider, { backgroundColor: theme.border }]} />
@@ -2560,7 +2597,7 @@ export default function App() {
               style={[styles.closeButton, { backgroundColor: theme.accent, marginTop: 10 }]}
               onPress={() => setManualModalVisible(false)}
             >
-              <Text style={{ color: '#FFF', fontWeight: 'bold' }}>Verstanden</Text>
+              <Text style={{ color: '#FFF', fontWeight: 'bold' }}>Verstanden – Los geht’s</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -2574,33 +2611,53 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingTop: Platform.OS === 'android' ? StatusBar.currentHeight : 0,
   },
-  header: {
+  headerBanner: {
+    width: '100%',
+    aspectRatio: 3 / 1,
+    maxHeight: 120,
+  },
+  utilityBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingHorizontal: 20,
-    paddingTop: 15,
-    paddingBottom: 5,
+    marginHorizontal: 20,
+    marginTop: 10,
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderRadius: 14,
+    borderWidth: 1,
   },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: '800',
+  utilityStatusGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
-  headerSubtitle: {
-    fontSize: 14,
-    marginTop: 2,
+  statusDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+  },
+  utilitySubtitle: {
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  utilityActionsGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
   },
   iconButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     justifyContent: 'center',
     alignItems: 'center',
     borderWidth: 1,
   },
   highlightProgressCard: {
     marginHorizontal: 20,
-    marginTop: 10,
+    marginTop: 4,
     marginBottom: 12,
     padding: 16,
     borderRadius: 18,
@@ -2985,15 +3042,21 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     marginBottom: 15,
   },
+  manualHighlightBox: {
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    marginBottom: 6,
+  },
   manualHeading: {
     fontSize: 14,
     fontWeight: 'bold',
-    marginTop: 10,
+    marginTop: 12,
     marginBottom: 4,
   },
   manualText: {
     fontSize: 13,
-    lineHeight: 18,
+    lineHeight: 19,
   },
   settingRow: {
     flexDirection: 'row',
